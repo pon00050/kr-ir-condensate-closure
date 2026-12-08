@@ -1,0 +1,12 @@
+metric,value,unit,computed_from
+knoc_iran_2017_thousand_bbl,147873,thousand barrels,"KNOC file, column 이란(물량), year 2017"
+knoc_iran_2017_bpd,405132,barrels per day,"147,873 x 1000 / 365"
+r2_2017_pct,43.9,%,"EIA 178,000 b/d / KNOC 405,132 b/d"
+r2_2018_aug_pct,79.3,%,"(38% x 500,000 b/d) / (KNOC 2018 barrels / 243 days, stop in August)"
+r2_2018_jul_pct,69.2,%,"same, 212 days (stop in July)"
+value_diff_2017_pct,+0.10,%,"KNOC Iran amount x 1000 vs Comtrade Korea<-Iran value, 2017"
+world_value_diff_2017_pct,+0.10,%,"KNOC all countries vs Comtrade Korea<-World value, 2017"
+implied_density_2017,8.18,barrels per tonne,KNOC barrels / Comtrade net weight
+iran_share_barrels_2017_pct,13.22,%,KNOC Iran / KNOC all countries
+implied_iran_exports_at_13pct,3.12,million b/d,"405,132 / 0.13"
+knoc_original_file_sha256,eda65c0dcbfb84ced39eae2eaeda2e54d72bf1fb9035282a760833704214c0d3,sha256,"the cp949 file as downloaded (data.go.kr 15054606, edition 2024-12-31)"

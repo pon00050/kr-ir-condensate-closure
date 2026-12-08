@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Data | Korea-Iran condensate closure</title>
+<meta name="description" content="The data files behind every number on this site, what is held back while permission is pending, and how to recompute the findings.">
+<link rel="canonical" href="https://pon00050.github.io/kr-ir-condensate-closure/data.html"><meta property="og:title" content="Data">
+<meta property="og:description" content="The data files behind every number on this site, what is held back while permission is pending, and how to recompute the findings."><meta property="og:type" content="article"><meta property="og:url" content="https://pon00050.github.io/kr-ir-condensate-closure/data.html">
+<link rel="stylesheet" href="style.css"></head>
+<body><header><a class="name" href="index.html">Korea-Iran condensate closure</a><nav><a href="index.html">Findings</a><a href="method.html">Method</a><a href="caveats.html">Limits</a><a href="data.html" class=here>Data</a><a href="sources.html">Sources</a><a href="corrections.html">Corrections</a><a href="disclosure.html">Disclosure</a></nav></header>
+<main><h1 id="data">Data</h1>
+<h2 id="what-is-published">What is published</h2>
+<div class="tw"><table><thead><tr><th>file</th><th>what it holds</th></tr></thead><tbody><tr><td><a href="data/headline.csv">headline.csv</a></td><td>every headline number on this site and how it is computed</td></tr><tr><td><a href="data/knoc_crude_imports_by_country.csv">knoc_crude_imports_by_country.csv</a></td><td>KNOC's file: for each year 1980-2024 and each of 48 countries, quantity (thousand barrels), amount (thousand US dollars) and unit price</td></tr><tr><td><a href="data/comtrade_queries.csv">comtrade_queries.csv</a></td><td>the 22 UN Comtrade queries used (Korea's crude imports from Iran and from the world, 2010-2020): the exact address and the fingerprint of each response as retrieved on 27 August 2026</td></tr><tr><td><a href="data/eia_quotes.csv">eia_quotes.csv</a></td><td>the US Energy Information Administration sentences the numbers rely on, verbatim</td></tr></tbody></table></div>
+<p>In the KNOC file, the column names are in Korean: 이란 is Iran, 물량 quantity, 금액 amount, 단가 unit price, 년 year.</p>
+<h2 id="what-is-held-back-and-why">What is held back, and why</h2>
+<p>The downloaded UN Comtrade responses, and the values extracted from them, are not published here. The terms of use reserve redistribution, and permission was requested on 8 December 2026. If it is granted, the files will be added.</p>
+<h2 id="recompute">Recompute</h2>
+<pre><code>python code/verify_public.py --fetch</code></pre>
+<p>Offline, without <code>--fetch</code>, the script recomputes everything that rests on the KNOC file. With <code>--fetch</code> it also downloads Korea's customs records from UN Comtrade onto your computer (into <code>source_cache/</code>) and recomputes the customs checks: the 0.10% value agreement, the 8.18 barrels per tonne and the tonnage series.</p>
+<p class="meta">Last checked 2026-12-08.</p></main>
+<footer>Jisoo Yi, independent researcher. Text and data CC BY 4.0, code MIT.
+Source and history: <a href="https://github.com/pon00050/kr-ir-condensate-closure">github.com/pon00050/kr-ir-condensate-closure</a>.
+Fingerprints of every file: <a href="SHA256SUMS.txt">SHA256SUMS.txt</a>.</footer></body></html>
