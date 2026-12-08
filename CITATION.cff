@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use this work, please cite it as below."
 type: dataset
-title: "Korea-Iran condensate closure, 2010-2020: Korean statutory oil data against customs records"
-abstract: "How much of Korea's oil from Iran was condensate? Korea's own statutory oil statistics put 2017 imports from Iran at 405,132 barrels a day, matching customs records to 0.10% by value; condensate was 43.9% of it in 2017, and Korean statistics cannot measure condensate at all."
+title: "How much of South Korea's oil from Iran was condensate? Korean official data, 2010-2020"
+abstract: "How much of South Korea's oil from Iran was condensate? Korea's own statutory oil statistics put 2017 imports from Iran at 405,132 barrels a day, matching customs records to 0.10% by value. By the US Energy Information Administration's estimate, condensate was 43.9% of it in 2017; Korean statistics cannot measure condensate at all."
 authors:
   - given-names: Jisoo
     family-names: Yi

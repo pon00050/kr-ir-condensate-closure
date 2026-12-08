@@ -1,26 +1,38 @@
 #!/usr/bin/env python
-"""Check this repository's numbers. Standard library only. Exit 1 on any failure.
+"""Check this repository's headline numbers. Python 3.8+, standard library only. Exit 1 on any failure.
 
-    python code/verify_public.py                  # offline: fingerprints + every number that rests on the KNOC file
-    python code/verify_public.py --fetch          # also download Korea's UN Comtrade records to ./source_cache/ on
-                                                  #   YOUR machine and recompute the customs-based checks
-    python code/verify_public.py --from-dir DIR   # the same, from responses you already saved in DIR
+    python3 code/verify_public.py                  # offline: fingerprints + every number that rests on the KNOC file
+    python3 code/verify_public.py --fetch          # also download Korea's 22 UN Comtrade records to ./source_cache/
+                                                   #   on YOUR machine and recompute the customs-based checks
+    python3 code/verify_public.py --from-dir DIR   # the same, from responses saved in DIR, named
+                                                   #   q_<first 16 hex of sha1(query_url)>.json
+(On Windows use `python` instead of `python3`.)
 
 The UN Comtrade responses are not redistributed here (permission was requested on 2026-12-08);
 data/comtrade_queries.csv lists each query address and the fingerprint of the response as retrieved on
-2026-08-27. A fresh download may differ (revisions, row order), so totals are compared, not bytes.
+2026-08-27. Downloading is governed by the UN Comtrade terms of use; read them first. A fresh download may differ
+(revisions, row order), so totals are compared, not bytes.
 """
-import csv, hashlib, json, pathlib, sys, time, urllib.request
+import csv, hashlib, json, os, pathlib, sys, time, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 D = ROOT / "data"
+UA = "verify_public.py (+https://github.com/pon00050/kr-ir-condensate-closure)"
 FAIL = []
 
 
 def check(ok, label, detail=""):
-    print(("  PASS  " if ok else "  FAIL  ") + label + (f"  [{detail}]" if detail else ""))
+    print(("  PASS  " if ok else "  FAIL  ") + label + (f"  [{detail}]" if detail else ""), flush=True)
     if not ok:
         FAIL.append(label)
+
+
+def guarded(label, fn):
+    try:
+        ok, detail = fn()
+    except (TypeError, KeyError, ZeroDivisionError, ValueError) as e:
+        ok, detail = False, f"data missing for this check ({type(e).__name__}); re-run to resume downloads"
+    check(ok, label, detail)
 
 
 def sha(b):
@@ -44,7 +56,7 @@ q17 = num(Y[2017][iq])
 bpd = q17 * 1000 / 365
 check(f"{q17:.0f}" == H["knoc_iran_2017_thousand_bbl"] and f"{bpd:.0f}" == H["knoc_iran_2017_bpd"],
       "Korea imported 147,873 thousand barrels from Iran in 2017 = 405,132 b/d", f"{bpd:,.1f}")
-check(f"{100 * 178000 / bpd:.1f}" == H["r2_2017_pct"], "condensate share 2017 = 43.9%")
+check(f"{100 * 178000 / bpd:.1f}" == H["r2_2017_pct"], "condensate share 2017 = 43.9% (EIA's 178,000 b/d / KNOC)")
 q18 = num(Y[2018][iq])
 aug, jul = 190000 / (q18 * 1000 / 243), 190000 / (q18 * 1000 / 212)
 check(f"{100 * aug:.1f}" == H["r2_2018_aug_pct"] and f"{100 * jul:.1f}" == H["r2_2018_jul_pct"], "2018 share 69.2-79.3%")
@@ -58,7 +70,8 @@ check(num(Y[2020][iq]) is None, "KNOWN NIL: KNOC 2020 Iran cell is empty")
 for y, k, d in ((2016, 111942, 306690), (2017, 147873, 405132), (2018, 58202, 159458), (2019, 33230, 91041)):
     check(num(Y[y][iq]) == k and round(k * 1000 / 365) == d, f"home-page table {y}: {k:,} thousand bbl = {d:,} b/d")
 Qt = list(csv.DictReader(open(D / "eia_quotes.csv", encoding="utf-8")))
-check(any("178,000 b/d" in q["sentence"] for q in Qt), "the EIA sentences used are present verbatim", f"{len(Qt)}")
+check(any("178,000 b/d" in q["sentence"] for q in Qt) and len({q["sentence"] for q in Qt}) == len(Qt),
+      "the EIA sentences used are present, without duplicates", f"{len(Qt)}")
 Q = list(csv.DictReader(open(D / "comtrade_queries.csv", encoding="utf-8")))
 check(len(Q) == 22 and all(q["query_url"].startswith("https://comtradeapi.un.org/public/v1/preview/") for q in Q),
       "22 Comtrade query addresses listed (Korea <- Iran and <- World, 2010-2020)")
@@ -71,18 +84,28 @@ else:
     cache.mkdir(exist_ok=True)
     print(f"[3] Korea's customs records ({mode})")
     C, same = {}, 0
-    for q in Q:
+    for i, q in enumerate(Q, 1):
         p = cache / ("q_" + hashlib.sha1(q["query_url"].encode()).hexdigest()[:16] + ".json")
         if not p.exists() and mode == "--fetch":
+            print(f"  get   {i}/{len(Q)} Korea <- {q['partner']} {q['year']}", flush=True)
+            err = None
             for attempt in range(4):
                 try:
-                    p.write_bytes(urllib.request.urlopen(q["query_url"], timeout=120).read())
+                    body = urllib.request.urlopen(urllib.request.Request(q["query_url"], headers={"User-Agent": UA}), timeout=120).read()
+                    if "data" not in json.loads(body):
+                        raise ValueError(f"response without data: {body[:120]!r}")
+                    tmp = p.with_name(p.name + ".tmp")
+                    tmp.write_bytes(body)
+                    os.replace(tmp, p)
                     break
-                except OSError:
+                except (OSError, ValueError) as e:      # never cache an error page; retry transient failures
+                    err = e
                     time.sleep(5 * (attempt + 1))
             time.sleep(1)
+            if not p.exists():
+                print(f"  FAIL  download Korea <- {q['partner']} {q['year']}: {err}", flush=True)
         if not p.exists():
-            check(False, f"response for {q['partner']} {q['year']} available")
+            FAIL.append(f"download {q['partner']} {q['year']}")
             continue
         raw = p.read_bytes()
         same += sha(raw) == q["raw_sha256"]
@@ -92,17 +115,29 @@ else:
     print(f"  NOTE  {same} of {len(Q)} responses byte-identical to the 2026-08-27 retrieval (information only)")
     v = lambda p, y: C[(p, y)]["primaryValue"]
     wt = lambda p, y: C[(p, y)]["netWgt"]
-    d17 = (num(Y[2017][iv]) * 1000 - v(364, 2017)) / v(364, 2017)
-    check(f"{100 * d17:+.2f}" == H["value_diff_2017_pct"], "two Korean records agree on 2017 import VALUE to +0.10%", f"{100 * d17:+.3f}%")
-    tv = sum(num(Y[2017][j]) or 0 for j, h in enumerate(hdr) if h.endswith("(금액)"))
-    dw = (tv * 1000 - v(0, 2017)) / v(0, 2017)
-    check(f"{100 * dw:+.2f}" == H["world_value_diff_2017_pct"], "Korea's 2017 world total agrees to +0.10%", f"{100 * dw:+.3f}%")
-    dens = q17 * 1000 / (wt(364, 2017) / 1000)
-    check(f"{dens:.2f}" == H["implied_density_2017"], "KNOC barrels / customs tonnes = 8.18 bbl per tonne", f"{dens:.3f}")
-    check(num(Y[2017][iv]) / v(364, 2017) < 0.01, "UNIT control: KNOC amounts read as dollars fail by ~1000x")
-    check(C[(364, 2020)] is None, "KNOWN NIL: customs Korea <- Iran 2020 has no total")
+
+    def d17():
+        d = (num(Y[2017][iv]) * 1000 - v(364, 2017)) / v(364, 2017)
+        return f"{100 * d:+.2f}" == H["value_diff_2017_pct"], f"{100 * d:+.3f}%"
+    guarded("two Korean records agree on 2017 import VALUE to +0.10%", d17)
+
+    def dworld():
+        tv = sum(num(Y[2017][j]) or 0 for j, h in enumerate(hdr) if h.endswith("(금액)"))
+        d = (tv * 1000 - v(0, 2017)) / v(0, 2017)
+        return f"{100 * d:+.2f}" == H["world_value_diff_2017_pct"], f"{100 * d:+.3f}%"
+    guarded("Korea's 2017 world total agrees to +0.10%", dworld)
+
+    def dens():
+        x = q17 * 1000 / (wt(364, 2017) / 1000)
+        return f"{x:.2f}" == H["implied_density_2017"], f"{x:.3f}"
+    guarded("KNOC barrels / customs tonnes = 8.18 bbl per tonne", dens)
+    guarded("UNIT control: KNOC amounts read as dollars fail by ~1000x", lambda: (num(Y[2017][iv]) / v(364, 2017) < 0.01, ""))
+    guarded("KNOWN NIL: customs Korea <- Iran 2020 has no total", lambda: (C[(364, 2020)] is None, ""))
     for y, want in ((2016, 14.00), (2017, 18.07), (2018, 7.15), (2019, 3.87)):
-        check(round(wt(364, y) / 1e9, 2) == want, f"customs: Korea <- Iran {y} = {want} Mt")
+        guarded(f"customs: Korea <- Iran {y} = {want} Mt", lambda y=y, want=want: (round(wt(364, y) / 1e9, 2) == want, ""))
+    if FAIL:
+        print("\n  NOTE  after --fetch, a FAIL on a figure can also mean UN Comtrade has since revised it; the NOTE line"
+              " above says whether your downloads are byte-identical to the 2026-08-27 retrieval.")
 
 print()
 if FAIL:
